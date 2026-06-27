@@ -1,0 +1,1340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Factor X — OS</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap');
+
+  :root {
+    --bg: #0a0a0a;
+    --surface: #111111;
+    --surface2: #181818;
+    --border: #222222;
+    --accent: #c8ff00;
+    --accent-dim: rgba(200,255,0,0.08);
+    --accent-mid: rgba(200,255,0,0.18);
+    --text: #f0f0f0;
+    --muted: #555;
+    --muted2: #333;
+    --danger: #ff4444;
+    --node-colors: #c8ff00, #00d4ff, #ff6b35, #b44dff;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 14px;
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+
+  /* LAYOUT */
+  .app { display: flex; flex-direction: column; min-height: 100vh; }
+
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 18px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    background: var(--bg);
+    z-index: 100;
+  }
+
+  .logo {
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    letter-spacing: 0.2em;
+    color: var(--accent);
+    text-transform: uppercase;
+  }
+
+  .logo span { color: var(--muted); }
+
+  .clock {
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+  }
+
+  .clock .time { color: var(--text); }
+
+  .main { display: flex; flex: 1; }
+
+  /* SIDEBAR */
+  .sidebar {
+    width: 220px;
+    border-right: 1px solid var(--border);
+    padding: 24px 0;
+    position: sticky;
+    top: 57px;
+    height: calc(100vh - 57px);
+    overflow-y: auto;
+    flex-shrink: 0;
+  }
+
+  .nav-section {
+    padding: 0 16px;
+    margin-bottom: 24px;
+  }
+
+  .nav-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.2em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 500;
+    transition: all 0.15s;
+    margin-bottom: 2px;
+  }
+
+  .nav-item:hover { background: var(--surface); color: var(--text); }
+  .nav-item.active { background: var(--accent-dim); color: var(--accent); }
+  .nav-item .icon { font-size: 15px; width: 18px; text-align: center; }
+
+  /* CONTENT */
+  .content {
+    flex: 1;
+    padding: 32px;
+    max-width: 900px;
+  }
+
+  .view { display: none; }
+  .view.active { display: block; }
+
+  /* CARDS */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px 24px;
+    margin-bottom: 16px;
+  }
+
+  .card-title {
+    font-size: 11px;
+    font-family: 'Space Mono', monospace;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 16px;
+  }
+
+  /* TODAY VIEW */
+  .today-header {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    margin-bottom: 28px;
+  }
+
+  .today-date {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+  }
+
+  .window-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--accent-dim);
+    border: 1px solid rgba(200,255,0,0.2);
+    color: var(--accent);
+    font-size: 11px;
+    font-family: 'Space Mono', monospace;
+    padding: 3px 10px;
+    border-radius: 20px;
+    letter-spacing: 0.05em;
+  }
+
+  .pulse {
+    width: 6px; height: 6px;
+    background: var(--accent);
+    border-radius: 50%;
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  /* TASK ITEMS */
+  .task-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .task-item:last-child { border-bottom: none; }
+  .task-item:hover { padding-left: 4px; }
+
+  .task-check {
+    width: 18px; height: 18px;
+    border: 1.5px solid var(--muted2);
+    border-radius: 4px;
+    flex-shrink: 0;
+    margin-top: 2px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s;
+  }
+
+  .task-item.done .task-check {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #000;
+    font-size: 11px;
+  }
+
+  .task-item.done .task-text { text-decoration: line-through; color: var(--muted); }
+
+  .task-text { flex: 1; font-size: 14px; }
+
+  .task-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 4px;
+  }
+
+  .venture-tag {
+    font-size: 10px;
+    font-family: 'Space Mono', monospace;
+    padding: 2px 8px;
+    border-radius: 3px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+  }
+
+  .node-tag {
+    font-size: 10px;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+  }
+
+  .task-type-tag {
+    font-size: 10px;
+    color: var(--muted);
+    background: var(--surface2);
+    padding: 1px 7px;
+    border-radius: 3px;
+  }
+
+  /* VENTURES */
+  .venture-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px 24px;
+    margin-bottom: 12px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .venture-card::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+  }
+
+  .venture-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+
+  .venture-name {
+    font-size: 16px;
+    font-weight: 600;
+    margin-bottom: 3px;
+  }
+
+  .venture-type {
+    font-size: 11px;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    letter-spacing: 0.08em;
+  }
+
+  .node-indicator {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+  }
+
+  .node-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--muted2);
+  }
+
+  .node-dot.active { background: var(--accent); }
+  .node-dot.done { background: var(--muted); }
+
+  .venture-unlock {
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 12px;
+    padding: 8px 12px;
+    background: var(--surface2);
+    border-radius: 6px;
+    border-left: 2px solid var(--accent);
+  }
+
+  .venture-unlock strong { color: var(--text); font-weight: 500; }
+
+  .venture-actions {
+    display: flex;
+    gap: 8px;
+  }
+
+  /* BUTTONS */
+  .btn {
+    padding: 7px 16px;
+    border-radius: 6px;
+    border: none;
+    cursor: pointer;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    transition: all 0.15s;
+  }
+
+  .btn-accent {
+    background: var(--accent);
+    color: #000;
+  }
+
+  .btn-accent:hover { background: #d4ff1a; }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--border);
+  }
+
+  .btn-ghost:hover { color: var(--text); border-color: var(--muted2); }
+
+  .btn-danger {
+    background: transparent;
+    color: var(--danger);
+    border: 1px solid transparent;
+    font-size: 12px;
+    padding: 5px 10px;
+  }
+
+  .btn-danger:hover { border-color: var(--danger); background: rgba(255,68,68,0.05); }
+
+  .btn-sm {
+    padding: 5px 12px;
+    font-size: 12px;
+  }
+
+  /* FORMS */
+  .form-group { margin-bottom: 16px; }
+
+  label {
+    display: block;
+    font-size: 11px;
+    font-family: 'Space Mono', monospace;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  input, textarea, select {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 14px;
+    color: var(--text);
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+
+  input:focus, textarea:focus, select:focus {
+    border-color: var(--accent);
+  }
+
+  select option { background: var(--surface2); }
+
+  textarea { resize: vertical; min-height: 70px; }
+
+  /* MODAL */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    z-index: 200;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(4px);
+  }
+
+  .modal-overlay.open { display: flex; }
+
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 28px;
+    width: 100%;
+    max-width: 480px;
+    max-height: 90vh;
+    overflow-y: auto;
+  }
+
+  .modal-title {
+    font-size: 16px;
+    font-weight: 600;
+    margin-bottom: 20px;
+  }
+
+  .modal-actions {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+    margin-top: 20px;
+  }
+
+  /* PRIORITY RANK */
+  .rank-badge {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 3px;
+    background: var(--surface2);
+    color: var(--muted);
+  }
+
+  .rank-badge.p1 { background: var(--accent-dim); color: var(--accent); }
+  .rank-badge.p2 { background: rgba(0,212,255,0.08); color: #00d4ff; }
+  .rank-badge.p3 { background: rgba(255,107,53,0.08); color: #ff6b35; }
+
+  /* WEEKLY VIEW */
+  .week-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+
+  .day-col {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    min-height: 120px;
+  }
+
+  .day-col.today {
+    border-color: rgba(200,255,0,0.3);
+    background: var(--accent-dim);
+  }
+
+  .day-name {
+    font-size: 10px;
+    font-family: 'Space Mono', monospace;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+
+  .day-col.today .day-name { color: var(--accent); }
+
+  .day-task {
+    font-size: 11px;
+    color: var(--text);
+    padding: 4px 0;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .day-task:last-child { border-bottom: none; }
+  .day-task.done { text-decoration: line-through; color: var(--muted); }
+
+  .day-dot {
+    width: 5px; height: 5px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  /* STATS */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+
+  .stat-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 20px;
+  }
+
+  .stat-val {
+    font-family: 'Space Mono', monospace;
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--accent);
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+
+  .stat-label {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.05em;
+  }
+
+  /* EMPTY */
+  .empty {
+    text-align: center;
+    padding: 48px 24px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .empty-icon { font-size: 32px; margin-bottom: 12px; }
+
+  /* NODE LABELS */
+  .node-label {
+    font-size: 11px;
+    font-family: 'Space Mono', monospace;
+    color: var(--muted);
+  }
+
+  /* PRIORITY SELECTOR */
+  .priority-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .priority-btn {
+    padding: 5px 14px;
+    border-radius: 5px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    font-size: 12px;
+    cursor: pointer;
+    font-family: 'Space Grotesk', sans-serif;
+    transition: all 0.15s;
+  }
+
+  .priority-btn.selected-p1 { border-color: var(--accent); background: var(--accent-dim); color: var(--accent); }
+  .priority-btn.selected-p2 { border-color: #00d4ff; background: rgba(0,212,255,0.08); color: #00d4ff; }
+  .priority-btn.selected-p3 { border-color: #ff6b35; background: rgba(255,107,53,0.08); color: #ff6b35; }
+  .priority-btn.selected-hold { border-color: var(--muted2); color: var(--muted); background: var(--surface2); }
+
+  /* COLOR PICKER */
+  .color-row { display: flex; gap: 8px; }
+  .color-opt {
+    width: 24px; height: 24px;
+    border-radius: 50%;
+    cursor: pointer;
+    border: 2px solid transparent;
+    transition: all 0.15s;
+  }
+  .color-opt.selected { border-color: #fff; transform: scale(1.1); }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--muted2); border-radius: 3px; }
+
+  /* SECTION TITLE */
+  .section-title {
+    font-size: 20px;
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+
+  .section-sub {
+    color: var(--muted);
+    font-size: 13px;
+    margin-bottom: 24px;
+  }
+
+  .flex-between {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+  }
+
+  .progress-bar {
+    height: 3px;
+    background: var(--surface2);
+    border-radius: 2px;
+    overflow: hidden;
+    margin-top: 12px;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 2px;
+    transition: width 0.3s;
+  }
+
+  /* NODE STEPS */
+  .node-steps {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 8px;
+  }
+
+  .node-step {
+    flex: 1;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--muted2);
+  }
+
+  .node-step.done { background: var(--muted); }
+  .node-step.current { background: var(--accent); }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo">Factor X <span>/ OS</span></div>
+    <div class="clock">
+      <span class="time" id="clock">--:--:--</span>
+      &nbsp;·&nbsp;
+      <span id="date-display">--</span>
+    </div>
+  </header>
+
+  <div class="main">
+
+    <!-- SIDEBAR -->
+    <nav class="sidebar">
+      <div class="nav-section">
+        <div class="nav-label">Core</div>
+        <div class="nav-item active" onclick="navigate('today')">
+          <span class="icon">⚡</span> Today
+        </div>
+        <div class="nav-item" onclick="navigate('weekly')">
+          <span class="icon">📅</span> Weekly
+        </div>
+        <div class="nav-item" onclick="navigate('ventures')">
+          <span class="icon">🏗</span> Ventures
+        </div>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label">Reflect</div>
+        <div class="nav-item" onclick="navigate('metrics')">
+          <span class="icon">📊</span> Metrics
+        </div>
+      </div>
+      <div class="nav-section" style="margin-top: auto; padding-top: 32px;">
+        <div class="nav-label">Window</div>
+        <div style="padding: 0 12px;">
+          <div style="font-size: 12px; color: var(--muted); margin-bottom: 4px;">Execution block</div>
+          <div style="font-family: 'Space Mono', monospace; font-size: 13px; color: var(--accent);">Before 10:00 AM</div>
+          <div style="font-size: 11px; color: var(--muted); margin-top: 4px;">Top 2–3 tasks only</div>
+        </div>
+      </div>
+    </nav>
+
+    <!-- CONTENT -->
+    <div class="content">
+
+      <!-- TODAY VIEW -->
+      <div class="view active" id="view-today">
+        <div class="today-header">
+          <div>
+            <div class="section-title">Today's Execution</div>
+            <div class="today-date" id="today-date">--</div>
+          </div>
+          <div class="window-badge">
+            <div class="pulse"></div>
+            <span id="window-status">Window open</span>
+          </div>
+        </div>
+
+        <div class="stats-row">
+          <div class="stat-box">
+            <div class="stat-val" id="stat-done">0</div>
+            <div class="stat-label">Tasks done today</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val" id="stat-total">0</div>
+            <div class="stat-label">Total assigned</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val" id="stat-streak">0</div>
+            <div class="stat-label">Day streak</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom: 16px;">
+            <div class="card-title" style="margin-bottom:0;">Priority Tasks</div>
+            <button class="btn btn-accent btn-sm" onclick="openAddTask()">+ Add Task</button>
+          </div>
+          <div id="task-list">
+            <div class="empty"><div class="empty-icon">🎯</div>No tasks yet. Add ventures first, then assign tasks.</div>
+          </div>
+        </div>
+
+        <div class="card" style="border-color: var(--accent-mid);">
+          <div class="card-title">System Rule</div>
+          <div style="font-size: 13px; color: var(--muted); line-height: 1.7;">
+            Touch only the <strong style="color:var(--text);">top 2–3 ventures</strong> each day — whichever is closest to cash or validation. 
+            Complete your atomic output before 10am. Everything else is noise until the window closes.
+          </div>
+        </div>
+      </div>
+
+      <!-- WEEKLY VIEW -->
+      <div class="view" id="view-weekly">
+        <div class="flex-between">
+          <div>
+            <div class="section-title">Weekly Plan</div>
+            <div class="section-sub">Set once on Sunday. Don't re-decide daily.</div>
+          </div>
+          <button class="btn btn-accent btn-sm" onclick="openAddTask()">+ Assign Task</button>
+        </div>
+
+        <div class="week-grid" id="week-grid"></div>
+
+        <div class="card">
+          <div class="card-title">Friday Review Question</div>
+          <div style="font-size: 15px; color: var(--text); font-weight: 500; margin-bottom: 8px;">
+            "Which venture moved — and why?"
+          </div>
+          <div style="font-size: 13px; color: var(--muted);">
+            Rerank priorities based on what generated signal this week. Capital light, output heavy.
+          </div>
+        </div>
+      </div>
+
+      <!-- VENTURES VIEW -->
+      <div class="view" id="view-ventures">
+        <div class="flex-between">
+          <div>
+            <div class="section-title">Ventures</div>
+            <div class="section-sub">Each one is a node in the system. One unlock at a time.</div>
+          </div>
+          <button class="btn btn-accent" onclick="openAddVenture()">+ Add Venture</button>
+        </div>
+        <div id="venture-list">
+          <div class="empty"><div class="empty-icon">🏗</div>No ventures yet. Add your first one.</div>
+        </div>
+      </div>
+
+      <!-- METRICS VIEW -->
+      <div class="view" id="view-metrics">
+        <div class="section-title">Metrics</div>
+        <div class="section-sub">What got done. What moved forward.</div>
+
+        <div class="stats-row">
+          <div class="stat-box">
+            <div class="stat-val" id="m-total-tasks">0</div>
+            <div class="stat-label">Total tasks completed</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val" id="m-ventures">0</div>
+            <div class="stat-label">Active ventures</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val" id="m-week-rate">0%</div>
+            <div class="stat-label">This week completion</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Venture Progress</div>
+          <div id="venture-progress-list">
+            <div class="empty" style="padding: 20px 0;">No ventures tracked yet.</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Optimization Layer</div>
+          <div style="font-size: 13px; color: var(--muted); line-height: 1.8;">
+            <div style="margin-bottom: 8px;"><strong style="color:var(--text);">Node 1</strong> — Search & Validate. Find someone in pain who pays.</div>
+            <div style="margin-bottom: 8px;"><strong style="color:var(--text);">Node 2</strong> — Ramen Profitable. Fund one-person operation.</div>
+            <div style="margin-bottom: 8px;"><strong style="color:var(--text);">Node 3</strong> — Scale. Build distribution, retain revenue.</div>
+            <div><strong style="color:var(--text);">Node 4</strong> — Compose. Ventures flow into the holding structure.</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ADD VENTURE MODAL -->
+<div class="modal-overlay" id="venture-modal">
+  <div class="modal">
+    <div class="modal-title">New Venture</div>
+    <div class="form-group">
+      <label>Venture Name</label>
+      <input type="text" id="v-name" placeholder="e.g. Clearpath SaaS" />
+    </div>
+    <div class="form-group">
+      <label>Type</label>
+      <select id="v-type">
+        <option value="saas">SaaS Product</option>
+        <option value="b2b">B2B Consulting / IT</option>
+        <option value="holding">Holding / Investment</option>
+        <option value="other">Other</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Current Node</label>
+      <select id="v-node">
+        <option value="1">Node 1 — Search & Validate (idea stage)</option>
+        <option value="2">Node 2 — Ramen Profitable (first revenue)</option>
+        <option value="3">Node 3 — Scale (distribution)</option>
+        <option value="4">Node 4 — Compose (holding integration)</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Next Unlock (one output that moves this forward)</label>
+      <input type="text" id="v-unlock" placeholder="e.g. Close first paying client" />
+    </div>
+    <div class="form-group">
+      <label>Priority This Week</label>
+      <div class="priority-row" id="v-priority-row">
+        <button class="priority-btn selected-p1" onclick="selectPriority('p1')" data-p="p1">P1 — Active</button>
+        <button class="priority-btn" onclick="selectPriority('p2')" data-p="p2">P2 — Background</button>
+        <button class="priority-btn" onclick="selectPriority('p3')" data-p="p3">P3 — Monitor</button>
+        <button class="priority-btn" onclick="selectPriority('hold')" data-p="hold">Hold</button>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Color</label>
+      <div class="color-row" id="v-color-row">
+        <div class="color-opt selected" data-color="#c8ff00" style="background:#c8ff00;" onclick="selectColor('#c8ff00')"></div>
+        <div class="color-opt" data-color="#00d4ff" style="background:#00d4ff;" onclick="selectColor('#00d4ff')"></div>
+        <div class="color-opt" data-color="#ff6b35" style="background:#ff6b35;" onclick="selectColor('#ff6b35')"></div>
+        <div class="color-opt" data-color="#b44dff" style="background:#b44dff;" onclick="selectColor('#b44dff')"></div>
+        <div class="color-opt" data-color="#ff4488" style="background:#ff4488;" onclick="selectColor('#ff4488')"></div>
+        <div class="color-opt" data-color="#44ffbb" style="background:#44ffbb;" onclick="selectColor('#44ffbb')"></div>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('venture-modal')">Cancel</button>
+      <button class="btn btn-accent" onclick="saveVenture()">Add Venture</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADD TASK MODAL -->
+<div class="modal-overlay" id="task-modal">
+  <div class="modal">
+    <div class="modal-title">Assign Task</div>
+    <div class="form-group">
+      <label>Task (atomic — completable in one session)</label>
+      <textarea id="t-text" placeholder="e.g. Write one cold email to 3 target clients"></textarea>
+    </div>
+    <div class="form-group">
+      <label>Venture</label>
+      <select id="t-venture"></select>
+    </div>
+    <div class="form-group">
+      <label>Type</label>
+      <select id="t-type">
+        <option value="offer">Refine Offer</option>
+        <option value="pitch">Pitch / Deck</option>
+        <option value="outreach">Outreach</option>
+        <option value="build">Build</option>
+        <option value="validate">Validate</option>
+        <option value="network">Network</option>
+        <option value="admin">Admin</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Day</label>
+      <select id="t-day">
+        <option value="Mon">Monday</option>
+        <option value="Tue">Tuesday</option>
+        <option value="Wed">Wednesday</option>
+        <option value="Thu">Thursday</option>
+        <option value="Fri">Friday</option>
+      </select>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('task-modal')">Cancel</button>
+      <button class="btn btn-accent" onclick="saveTask()">Assign Task</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── STATE ──────────────────────────────────────────────
+const DAYS = ['Mon','Tue','Wed','Thu','Fri'];
+const DAY_NAMES = { Mon:'Monday', Tue:'Tuesday', Wed:'Wednesday', Thu:'Thursday', Fri:'Friday' };
+const NODE_LABELS = { '1':'Node 1 · Validate', '2':'Node 2 · Profit', '3':'Node 3 · Scale', '4':'Node 4 · Compose' };
+const TYPE_LABELS = { saas:'SaaS', b2b:'B2B / IT', holding:'Holding', other:'Venture' };
+
+let state = {
+  ventures: [],
+  tasks: [],
+  completedToday: [],
+  streak: 0,
+  lastActiveDate: null
+};
+
+let selectedPriority = 'p1';
+let selectedColor = '#c8ff00';
+let editingVentureId = null;
+
+// ── PERSISTENCE ────────────────────────────────────────
+function save() {
+  localStorage.setItem('factorx_state', JSON.stringify(state));
+}
+
+function load() {
+  const raw = localStorage.getItem('factorx_state');
+  if (raw) {
+    try { state = { ...state, ...JSON.parse(raw) }; } catch(e) {}
+  }
+  // Check streak
+  const today = todayKey();
+  if (state.lastActiveDate && state.lastActiveDate !== today) {
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const yKey = yesterday.toISOString().split('T')[0];
+    if (state.lastActiveDate !== yKey) state.streak = 0;
+  }
+}
+
+function todayKey() {
+  return new Date().toISOString().split('T')[0];
+}
+
+// ── CLOCK ──────────────────────────────────────────────
+function updateClock() {
+  const now = new Date();
+  const h = String(now.getHours()).padStart(2,'0');
+  const m = String(now.getMinutes()).padStart(2,'0');
+  const s = String(now.getSeconds()).padStart(2,'0');
+  document.getElementById('clock').textContent = `${h}:${m}:${s}`;
+
+  const days = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  document.getElementById('date-display').textContent =
+    `${days[now.getDay()]}, ${months[now.getMonth()]} ${now.getDate()}`;
+
+  document.getElementById('today-date').textContent =
+    `${days[now.getDay()]} · ${months[now.getMonth()]} ${now.getDate()}, ${now.getFullYear()}`;
+
+  // Window status
+  const wsBadge = document.getElementById('window-status');
+  if (now.getHours() < 10) {
+    wsBadge.textContent = 'Window open';
+    wsBadge.closest('.window-badge').style.borderColor = 'rgba(200,255,0,0.2)';
+  } else {
+    wsBadge.textContent = 'Window closed';
+    wsBadge.closest('.window-badge').style.borderColor = 'rgba(100,100,100,0.2)';
+    wsBadge.closest('.window-badge').style.color = 'var(--muted)';
+  }
+
+  // Pre-select today's day in task modal
+  const dayMap = { 0:'Mon', 1:'Tue', 2:'Wed', 3:'Thu', 4:'Fri' };
+  const dayEl = document.getElementById('t-day');
+  if (dayEl && dayMap[now.getDay()]) {
+    dayEl.value = dayMap[now.getDay()];
+  }
+}
+
+// ── NAVIGATION ─────────────────────────────────────────
+function navigate(view) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('view-' + view).classList.add('active');
+  event.currentTarget.classList.add('active');
+  render();
+}
+
+// ── RENDER ─────────────────────────────────────────────
+function render() {
+  renderTasks();
+  renderWeekly();
+  renderVentures();
+  renderMetrics();
+  updateStats();
+}
+
+function getTodayDay() {
+  const map = { 0:'Mon', 1:'Tue', 2:'Wed', 3:'Thu', 4:'Fri' };
+  return map[new Date().getDay()] || 'Mon';
+}
+
+function renderTasks() {
+  const todayDay = getTodayDay();
+  const todayTasks = state.tasks.filter(t => t.day === todayDay);
+  const el = document.getElementById('task-list');
+
+  if (todayTasks.length === 0) {
+    el.innerHTML = '<div class="empty"><div class="empty-icon">⚡</div>No tasks for today. Assign tasks in Weekly view.</div>';
+    return;
+  }
+
+  el.innerHTML = todayTasks.map(t => {
+    const venture = state.ventures.find(v => v.id === t.ventureId);
+    const done = state.completedToday.includes(t.id);
+    const color = venture ? venture.color : '#555';
+    return `
+      <div class="task-item ${done ? 'done' : ''}" onclick="toggleTask('${t.id}')">
+        <div class="task-check">${done ? '✓' : ''}</div>
+        <div style="flex:1;">
+          <div class="task-text">${t.text}</div>
+          <div class="task-meta">
+            ${venture ? `<span class="venture-tag" style="background:${color}22; color:${color};">${venture.name}</span>` : ''}
+            <span class="task-type-tag">${t.type}</span>
+            ${venture ? `<span class="node-tag">${NODE_LABELS[venture.node]}</span>` : ''}
+          </div>
+        </div>
+        <button class="btn btn-danger btn-sm" onclick="event.stopPropagation(); deleteTask('${t.id}')">✕</button>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderWeekly() {
+  const grid = document.getElementById('week-grid');
+  const todayDay = getTodayDay();
+
+  grid.innerHTML = DAYS.map(day => {
+    const dayTasks = state.tasks.filter(t => t.day === day);
+    const isToday = day === todayDay;
+    return `
+      <div class="day-col ${isToday ? 'today' : ''}">
+        <div class="day-name">${DAY_NAMES[day]}</div>
+        ${dayTasks.length === 0
+          ? `<div style="font-size:11px;color:var(--muted);margin-top:8px;">Free</div>`
+          : dayTasks.map(t => {
+              const v = state.ventures.find(x => x.id === t.ventureId);
+              const done = state.completedToday.includes(t.id);
+              const color = v ? v.color : '#555';
+              return `<div class="day-task ${done ? 'done' : ''}">
+                <div class="day-dot" style="background:${color};"></div>
+                <span>${t.text}</span>
+              </div>`;
+            }).join('')
+        }
+      </div>
+    `;
+  }).join('');
+}
+
+function renderVentures() {
+  const el = document.getElementById('venture-list');
+  if (state.ventures.length === 0) {
+    el.innerHTML = '<div class="empty"><div class="empty-icon">🏗</div>No ventures yet. Add your first one.</div>';
+    return;
+  }
+
+  const priorityOrder = { p1:0, p2:1, p3:2, hold:3 };
+  const sorted = [...state.ventures].sort((a,b) => (priorityOrder[a.priority]||0) - (priorityOrder[b.priority]||0));
+
+  el.innerHTML = sorted.map(v => {
+    const pClass = { p1:'p1', p2:'p2', p3:'p3', hold:'' }[v.priority] || '';
+    const pLabel = { p1:'P1 — Active', p2:'P2 — Background', p3:'P3 — Monitor', hold:'Hold' }[v.priority] || '';
+    const nodeDots = [1,2,3,4].map(n =>
+      `<div class="node-dot ${n < v.node ? 'done' : ''} ${n == v.node ? 'active' : ''}"></div>`
+    ).join('');
+
+    return `
+      <div class="venture-card" style="border-left-color: ${v.color}; border-left-width: 3px; border-left-style: solid;">
+        <div class="venture-header">
+          <div>
+            <div class="venture-name">${v.name}</div>
+            <div class="venture-type">${TYPE_LABELS[v.type] || v.type}</div>
+          </div>
+          <div style="display:flex; flex-direction:column; align-items:flex-end; gap:8px;">
+            <span class="rank-badge ${pClass}">${pLabel}</span>
+            <div class="node-indicator">${nodeDots}</div>
+            <span class="node-label">${NODE_LABELS[v.node]}</span>
+          </div>
+        </div>
+        ${v.unlock ? `<div class="venture-unlock"><strong>Next unlock:</strong> ${v.unlock}</div>` : ''}
+        <div class="venture-actions">
+          <button class="btn btn-ghost btn-sm" onclick="promoteNode('${v.id}')">↑ Advance Node</button>
+          <button class="btn btn-ghost btn-sm" onclick="editVenture('${v.id}')">Edit</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteVenture('${v.id}')">Remove</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderMetrics() {
+  document.getElementById('m-ventures').textContent = state.ventures.length;
+
+  const allCompleted = state.completedToday.length;
+  document.getElementById('m-total-tasks').textContent = allCompleted;
+
+  const todayDay = getTodayDay();
+  const todayTasks = state.tasks.filter(t => t.day === todayDay);
+  const rate = todayTasks.length > 0
+    ? Math.round((state.completedToday.filter(id => todayTasks.find(t => t.id === id)).length / todayTasks.length) * 100)
+    : 0;
+  document.getElementById('m-week-rate').textContent = rate + '%';
+
+  const vpList = document.getElementById('venture-progress-list');
+  if (state.ventures.length === 0) {
+    vpList.innerHTML = '<div class="empty" style="padding:20px 0;">No ventures yet.</div>';
+    return;
+  }
+
+  vpList.innerHTML = state.ventures.map(v => {
+    const vTasks = state.tasks.filter(t => t.ventureId === v.id);
+    const vDone = state.completedToday.filter(id => vTasks.find(t => t.id === id)).length;
+    const pct = vTasks.length > 0 ? Math.round((vDone/vTasks.length)*100) : 0;
+    return `
+      <div style="margin-bottom:16px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <div style="font-size:13px; font-weight:500;">${v.name}</div>
+          <div style="font-size:11px; color:var(--muted); font-family:'Space Mono',monospace;">${NODE_LABELS[v.node]}</div>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill" style="width:${pct}%; background:${v.color};"></div>
+        </div>
+        <div style="font-size:11px; color:var(--muted); margin-top:4px;">${vDone} of ${vTasks.length} tasks done this week</div>
+      </div>
+    `;
+  }).join('');
+}
+
+function updateStats() {
+  const todayDay = getTodayDay();
+  const todayTasks = state.tasks.filter(t => t.day === todayDay);
+  const doneTodayCount = state.completedToday.filter(id => todayTasks.find(t => t.id === id)).length;
+
+  document.getElementById('stat-done').textContent = doneTodayCount;
+  document.getElementById('stat-total').textContent = todayTasks.length;
+  document.getElementById('stat-streak').textContent = state.streak || 0;
+}
+
+// ── TASK ACTIONS ───────────────────────────────────────
+function toggleTask(id) {
+  if (state.completedToday.includes(id)) {
+    state.completedToday = state.completedToday.filter(x => x !== id);
+  } else {
+    state.completedToday.push(id);
+    // Streak logic
+    const today = todayKey();
+    if (state.lastActiveDate !== today) {
+      state.streak = (state.streak || 0) + 1;
+      state.lastActiveDate = today;
+    }
+  }
+  save();
+  render();
+}
+
+function deleteTask(id) {
+  state.tasks = state.tasks.filter(t => t.id !== id);
+  state.completedToday = state.completedToday.filter(x => x !== id);
+  save();
+  render();
+}
+
+// ── VENTURE ACTIONS ────────────────────────────────────
+function promoteNode(id) {
+  const v = state.ventures.find(x => x.id === id);
+  if (v && v.node < 4) { v.node = String(parseInt(v.node) + 1); save(); render(); }
+}
+
+function deleteVenture(id) {
+  if (!confirm('Remove this venture and its tasks?')) return;
+  state.ventures = state.ventures.filter(v => v.id !== id);
+  state.tasks = state.tasks.filter(t => t.ventureId !== id);
+  save();
+  render();
+}
+
+function editVenture(id) {
+  const v = state.ventures.find(x => x.id === id);
+  if (!v) return;
+  editingVentureId = id;
+  document.getElementById('v-name').value = v.name;
+  document.getElementById('v-type').value = v.type;
+  document.getElementById('v-node').value = v.node;
+  document.getElementById('v-unlock').value = v.unlock || '';
+  selectedPriority = v.priority;
+  selectedColor = v.color;
+  refreshPriorityBtns();
+  refreshColorOpts();
+  document.getElementById('venture-modal').classList.add('open');
+}
+
+// ── MODALS ─────────────────────────────────────────────
+function openAddVenture() {
+  editingVentureId = null;
+  document.getElementById('v-name').value = '';
+  document.getElementById('v-type').value = 'saas';
+  document.getElementById('v-node').value = '1';
+  document.getElementById('v-unlock').value = '';
+  selectedPriority = 'p1';
+  selectedColor = '#c8ff00';
+  refreshPriorityBtns();
+  refreshColorOpts();
+  document.getElementById('venture-modal').classList.add('open');
+}
+
+function openAddTask() {
+  // Populate venture select
+  const sel = document.getElementById('t-venture');
+  sel.innerHTML = state.ventures.length === 0
+    ? '<option value="">No ventures yet</option>'
+    : state.ventures.map(v => `<option value="${v.id}">${v.name}</option>`).join('');
+
+  // Default day to today
+  const dayMap = { 0:'Mon', 1:'Tue', 2:'Wed', 3:'Thu', 4:'Fri' };
+  const d = dayMap[new Date().getDay()];
+  if (d) document.getElementById('t-day').value = d;
+
+  document.getElementById('t-text').value = '';
+  document.getElementById('task-modal').classList.add('open');
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+}
+
+function saveVenture() {
+  const name = document.getElementById('v-name').value.trim();
+  if (!name) { alert('Give the venture a name.'); return; }
+
+  if (editingVentureId) {
+    const v = state.ventures.find(x => x.id === editingVentureId);
+    if (v) {
+      v.name = name;
+      v.type = document.getElementById('v-type').value;
+      v.node = document.getElementById('v-node').value;
+      v.unlock = document.getElementById('v-unlock').value.trim();
+      v.priority = selectedPriority;
+      v.color = selectedColor;
+    }
+  } else {
+    state.ventures.push({
+      id: 'v_' + Date.now(),
+      name,
+      type: document.getElementById('v-type').value,
+      node: document.getElementById('v-node').value,
+      unlock: document.getElementById('v-unlock').value.trim(),
+      priority: selectedPriority,
+      color: selectedColor,
+      createdAt: Date.now()
+    });
+  }
+
+  save();
+  closeModal('venture-modal');
+  render();
+}
+
+function saveTask() {
+  const text = document.getElementById('t-text').value.trim();
+  const ventureId = document.getElementById('t-venture').value;
+  if (!text) { alert('Describe the task.'); return; }
+  if (!ventureId) { alert('Add a venture first.'); return; }
+
+  state.tasks.push({
+    id: 't_' + Date.now(),
+    text,
+    ventureId,
+    type: document.getElementById('t-type').value,
+    day: document.getElementById('t-day').value,
+    createdAt: Date.now()
+  });
+
+  save();
+  closeModal('task-modal');
+  render();
+}
+
+// ── PRIORITY / COLOR ───────────────────────────────────
+function selectPriority(p) {
+  selectedPriority = p;
+  refreshPriorityBtns();
+}
+
+function refreshPriorityBtns() {
+  document.querySelectorAll('.priority-btn').forEach(btn => {
+    const p = btn.dataset.p;
+    btn.className = 'priority-btn';
+    if (p === selectedPriority) btn.classList.add('selected-' + p);
+  });
+}
+
+function selectColor(c) {
+  selectedColor = c;
+  refreshColorOpts();
+}
+
+function refreshColorOpts() {
+  document.querySelectorAll('.color-opt').forEach(opt => {
+    opt.classList.toggle('selected', opt.dataset.color === selectedColor);
+  });
+}
+
+// ── CLOSE MODALS ON OVERLAY CLICK ─────────────────────
+document.querySelectorAll('.modal-overlay').forEach(overlay => {
+  overlay.addEventListener('click', e => {
+    if (e.target === overlay) overlay.classList.remove('open');
+  });
+});
+
+// ── INIT ───────────────────────────────────────────────
+load();
+render();
+updateClock();
+setInterval(updateClock, 1000);
+</script>
+</body>
+</html>
